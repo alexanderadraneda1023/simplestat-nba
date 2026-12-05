@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>SimpleStat NBA</title>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <style>
+    body { margin: 0; background: #0a0a0c; color: #f2f2f2; font-family: Arial, sans-serif; }
+    header { background: #8f141b; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; }
+    .left, .brand { display: flex; align-items: center; gap: 12px; }
+    .left { gap: 22px; }
+    .brand img { width: 55px; height: 55px; border-radius: 50%; object-fit: cover; object-position: top; }
+    h1 { margin: 0; font-size: 26px; }
+    .tab-link { background: none; border: none; color: #f5c2c6; font-size: 19px; font-weight: bold; padding: 4px 0; cursor: pointer; border-bottom: 2px solid transparent; }
+    .tab-link.active { color: #fff; border-bottom-color: #fff; }
+    button { background: #1c1c22; color: #fff; border: 1px solid #444; padding: 8px 12px; cursor: pointer; }
+    button.orange { background: #ff5a1f; color: #000; border-color: #ff5a1f; font-weight: bold; }
+    main { max-width: 1400px; width: 92%; margin: 24px auto; }
+    .box { background: #141418; border: 1px solid #2b2b33; padding: 16px; margin-bottom: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+    #gamesGrid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+    .half-list { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+    .team-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 8px; margin-top: 12px; }
+    .team-list label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+    .search-results { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pick-team-btn.selected { border-color: #ff5a1f; color: #ff5a1f; }
+    .card { background: #141418; border: 1px solid #2b2b33; padding: 18px 20px; text-align: left; width: 100%; }
+    .card.live { border-color: #ff5a1f; }
+    .line { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; }
+    .team-score { font-size: 22px; }
+    .card small { font-size: 13px; color: #b5bcc6; }
+    .logo { width: 24px; height: 24px; vertical-align: middle; margin-right: 7px; }
+    .win { color: #6ee7b7; font-weight: bold; }
+    .loss { color: #fca5a5; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #2b2b33; padding: 7px; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="left">
+    <div class="brand"><img src="/curry-header.jpg" alt="" onerror="this.style.display='none'"><h1>SimpleStat NBA</h1></div>
+    <button id="liveTab" class="tab-link active">Current Live Games</button>
+    <button id="favTab" class="tab-link">Favourite Teams (0)</button>
+    <button id="searchTab" class="tab-link">Search Teams</button>
+  </div>
+  <div><span id="userEmail"></span> <button id="logoutBtn">Sign out</button></div>
+</header>
+<main>
+  <div id="liveSection">
+    <p id="statusText">Loading games...</p>
+    <div id="gamesGrid" class="grid"></div>
+    <div id="boxscoreDiv" class="box" hidden></div>
+  </div>
+  <div id="favSection" hidden>
+    <div class="box line"><button id="pickBtn" class="orange">Select Favourite Teams</button><span id="favListText">No favourite teams selected</span></div>
+    <div id="pickerDiv" class="box" hidden>
+      <div class="line"><b>Pick Your Teams</b><div><button id="clearBtn">Clear All</button> <button id="doneBtn" class="orange">Done</button></div></div>
+      <div id="teamsCheckboxes" class="team-list"></div>
+    </div>
+    <div id="favResults" class="grid"></div>
+  </div>
+  <div id="searchSection" hidden>
+    <div class="box"><div id="teamMatches" class="search-results"></div></div>
+    <p id="searchStatus">Select a team above to view played and upcoming games for this season.</p>
+    <div id="searchBoxscoreDiv" class="box" hidden></div>
+    <div id="searchSplit" class="two-col" hidden>
+      <div><h3>Played Games (Recent to Oldest)</h3><div id="playedGamesGrid" class="half-list"></div></div>
+      <div><h3>Upcoming Games</h3><div id="upcomingGamesGrid" class="half-list"></div></div>
+    </div>
+  </div>
+</main>
+<script>
+const TEAMS = [
+  ["ATL","Atlanta Hawks","atl"],["BOS","Boston Celtics","bos"],["BKN","Brooklyn Nets","bkn"],
+  ["CHA","Charlotte Hornets","cha"],["CHI","Chicago Bulls","chi"],["CLE","Cleveland Cavaliers","cle"],
+  ["DAL","Dallas Mavericks","dal"],["DEN","Denver Nuggets","den"],["DET","Detroit Pistons","det"],
+  ["GSW","Golden State Warriors","gs"],["HOU","Houston Rockets","hou"],["IND","Indiana Pacers","ind"],
+  ["LAC","LA Clippers","lac"],["LAL","Los Angeles Lakers","lal"],["MEM","Memphis Grizzlies","mem"],
+  ["MIA","Miami Heat","mia"],["MIL","Milwaukee Bucks","mil"],["MIN","Minnesota Timberwolves","min"],
+  ["NOP","New Orleans Pelicans","no"],["NYK","New York Knicks","ny"],["OKC","Oklahoma City Thunder","okc"],
+  ["ORL","Orlando Magic","orl"],["PHI","Philadelphia 76ers","phi"],["PHX","Phoenix Suns","phx"],
+  ["POR","Portland Trail Blazers","por"],["SAC","Sacramento Kings","sac"],["SAS","San Antonio Spurs","sa"],
+  ["TOR","Toronto Raptors","tor"],["UTA","Utah Jazz","utah"],["WAS","Washington Wizards","wsh"]
+];
+const ALIAS = { SA: "SAS", NO: "NOP", NY: "NYK", GS: "GSW", WSH: "WAS", UTAH: "UTA" };
+const norm = raw => ALIAS[(raw || "").toUpperCase()] || (raw || "").toUpperCase();
+const $ = id => document.getElementById(id);
+const getTeam = code => { const c = norm(code); return TEAMS.find(t => t[0] === c) || [c, c, ""]; };
+const bySlug = slug => TEAMS.find(t => t[2] === (slug || "").toLowerCase());
+const logoImg = code => { const slug = getTeam(code)[2]; return slug ? `<img class="logo" src="https://a.espncdn.com/i/teamlogos/nba/500/${slug}.png">` : ""; };
+const b64Url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const scheduleUrl = slug => `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/${slug}/schedule`;
+
+async function start() {
+  const cfg = await (await fetch('/config.json', { cache: 'no-store' })).json();
+  const redirect = location.origin + '/';
+  const authUrl = 'https://' + cfg.cognitoDomain;
+
+  async function login() {
+    const verifier = b64Url(crypto.getRandomValues(new Uint8Array(32)));
+    sessionStorage.setItem('pkce', verifier);
+    const challenge = b64Url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    location.href = `${authUrl}/login?client_id=${cfg.clientId}&response_type=code&scope=openid+email&redirect_uri=${encodeURIComponent(redirect)}&code_challenge_method=S256&code_challenge=${challenge}`;
+  }
+
+  const code = new URLSearchParams(location.search).get('code');
+  if (code) {
+    const res = await fetch(authUrl + '/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', client_id: cfg.clientId, code, redirect_uri: redirect, code_verifier: sessionStorage.getItem('pkce') || '' })
+    });
+    history.replaceState({}, '', '/');
+    if (res.ok) {
+      const data = await res.json();
+      const payload = JSON.parse(atob(data.id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      sessionStorage.setItem('tok', JSON.stringify({ id: data.id_token, exp: payload.exp, email: payload.email || '' }));
+    }
+  }
+
+  const tok = JSON.parse(sessionStorage.getItem('tok') || 'null');
+  if (!tok || tok.exp * 1000 < Date.now() + 30000) { sessionStorage.removeItem('tok'); return login(); }
+
+  $('userEmail').textContent = tok.email;
+  $('logoutBtn').onclick = () => { sessionStorage.clear(); location.href = `${authUrl}/logout?client_id=${cfg.clientId}&logout_uri=${encodeURIComponent(redirect)}`; };
+
+  const storageKey = 'favs:' + tok.email;
+  let favs = JSON.parse(localStorage.getItem(storageKey) || '[]');
+  let openGameId = null, activeSearchTeam = null;
+
+  async function callApi(path) {
+    const r = await fetch(cfg.apiUrl + path, { headers: { Authorization: 'Bearer ' + tok.id } });
+    if (r.status === 401) { sessionStorage.removeItem('tok'); return login(); }
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Could not load boxscore');
+    return data;
+  }
+
+  function updateFavLabel() {
+    localStorage.setItem(storageKey, JSON.stringify(favs));
+    $('favTab').textContent = `Favourite Teams (${favs.length})`;
+    $('favListText').innerHTML = favs.length ? favs.map(t => logoImg(t) + norm(t)).join(' &nbsp; ') : 'No favourite teams selected';
+  }
+
+  function drawPicker() {
+    $('teamsCheckboxes').innerHTML = TEAMS.map(([c, name]) => `<label title="${name}"><input type="checkbox" value="${c}" ${favs.includes(c) ? 'checked' : ''}> ${logoImg(c)}${name}</label>`).join('');
+    $('teamsCheckboxes').querySelectorAll('input').forEach(box => {
+      box.onchange = () => { favs = box.checked ? [...new Set([...favs, box.value])] : favs.filter(t => t !== box.value); updateFavLabel(); };
+    });
+  }
+
+  async function showLast5ForAll() {
+    updateFavLabel();
+    if (!favs.length) { $('favResults').innerHTML = '<p>Click "Select Favourite Teams" and press Done to see their last 5 games.</p>'; return; }
+    $('favResults').innerHTML = '<p>Loading last 5 games...</p>';
+    const cards = await Promise.all(favs.map(async tCode => {
+      const [cVal, name, slug] = getTeam(tCode);
+      const data = await (await fetch(scheduleUrl(slug))).json();
+      const past = (data.events || []).filter(e => e.competitions[0].status.type.completed).slice(-5).reverse();
+      const rows = past.map(e => {
+        const c = e.competitions[0].competitors;
+        const me = c.find(t => norm(t.team.abbreviation) === cVal || t.team.slug === slug) || c[0];
+        const opp = c.find(t => t !== me) || c[1];
+        const oppCode = norm(opp.team.abbreviation);
+        const myScore = me.score.displayValue ?? me.score, oppScore = opp.score.displayValue ?? opp.score;
+        const won = me.winner === true || Number(myScore) > Number(oppScore);
+        return `<div class="line"><span><b class="${won ? 'win' : 'loss'}">${won ? 'W' : 'L'}</b> ${me.homeAway === 'home' ? 'vs' : '@'} ${logoImg(oppCode)}${oppCode}</span><b>${myScore}-${oppScore}</b></div>`;
+      }).join('');
+      return `<div class="box"><h3>${logoImg(cVal)}${name}</h3>${rows || 'No recent games'}</div>`;
+    }));
+    $('favResults').innerHTML = cards.join('');
+  }
+
+  function renderGameCards(container, gamesList, onSelectGame, emptyText) {
+    if (!gamesList.length) { container.innerHTML = `<div class="box"><small>${emptyText}</small></div>`; return; }
+    container.innerHTML = gamesList.map(g => `
+      <button class="card ${g.state === 2 ? 'live' : ''}" data-id="${g.id}">
+        <div class="line team-score"><span>${logoImg(g.away.tri)}<b>${g.away.tri}</b></span><b>${g.state === 1 ? '-' : g.away.score}</b></div>
+        <div class="line team-score"><span>${logoImg(g.home.tri)}<b>${g.home.tri}</b></span><b>${g.state === 1 ? '-' : g.home.score}</b></div>
+        <small>${g.status}</small>
+      </button>`).join('');
+    container.querySelectorAll('.card').forEach(btn => { btn.onclick = () => onSelectGame(btn.dataset.id); });
+  }
+
+  async function showBoxscoreInto(boxEl, gameId) {
+    boxEl.hidden = false;
+    boxEl.innerHTML = '<p>Loading boxscore...</p>';
+    boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    try {
+      const b = await callApi('/boxscore/' + gameId);
+      const table = t => `<h3>${logoImg(t.tri)}${norm(t.tri)} (${t.score})</h3><table><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>FG</th><th>3P</th></tr>${t.players.map(p => `<tr><td>${p.name}</td><td>${p.min}</td><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fg}</td><td>${p.tp}</td></tr>`).join('')}</table>`;
+      boxEl.innerHTML = table(b.away) + table(b.home);
+    } catch (err) {
+      boxEl.innerHTML = `<p>${err.message || 'Boxscore not available for this game yet.'}</p>`;
+    }
+  }
+
+  async function loadScoreboard() {
+    const data = await callApi('/scoreboard');
+    const games = (data.games || []).sort((a, b) => (b.state === 2) - (a.state === 2));
+    $('statusText').textContent = games.length ? `${data.date} - All Games` : 'No games today.';
+    renderGameCards($('gamesGrid'), games, id => { openGameId = id; showBoxscoreInto($('boxscoreDiv'), openGameId); }, 'No games today.');
+  }
+
+  function renderTeamButtons() {
+    $('teamMatches').innerHTML = TEAMS.map(([tri, name]) => `<button class="pick-team-btn ${activeSearchTeam === tri ? 'selected' : ''}" data-tri="${tri}">${logoImg(tri)}${name} (${tri})</button>`).join('');
+    $('teamMatches').querySelectorAll('.pick-team-btn').forEach(btn => { btn.onclick = () => loadSingleTeamSeason(btn.dataset.tri); });
+  }
+
+  async function loadSingleTeamSeason(tri) {
+    activeSearchTeam = tri;
+    renderTeamButtons();
+    const [cVal, name, slug] = getTeam(tri);
+    $('searchBoxscoreDiv').hidden = true;
+    $('searchSplit').hidden = true;
+    $('searchStatus').textContent = `Loading ${name} season games...`;
+
+    const data = await (await fetch(scheduleUrl(slug))).json();
+    const mapped = (data.events || []).map(ev => {
+      const comp = ev.competitions?.[0] || {};
+      const competitors = comp.competitors || [];
+      const homeComp = competitors.find(c => c.homeAway === 'home') || competitors[0] || {};
+      const awayComp = competitors.find(c => c.homeAway === 'away') || competitors[1] || {};
+      const homeTri = (bySlug(homeComp.team?.slug) || [norm(homeComp.team?.abbreviation || 'HOME')])[0];
+      const awayTri = (bySlug(awayComp.team?.slug) || [norm(awayComp.team?.abbreviation || 'AWAY')])[0];
+      const completed = Boolean(comp.status?.type?.completed);
+      const state = (!completed && comp.status?.type?.state === 'in') ? 2 : (completed ? 3 : 1);
+      const dateStr = ev.date ? new Date(ev.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+      const detail = comp.status?.type?.shortDetail || comp.status?.type?.description || '';
+      return {
+        id: comp.id || ev.id, ts: ev.date ? new Date(ev.date).getTime() : 0, completed, state,
+        status: dateStr ? `${dateStr} • ${detail}` : detail,
+        away: { tri: awayTri, score: awayComp.score?.displayValue ?? awayComp.score ?? '-' },
+        home: { tri: homeTri, score: homeComp.score?.displayValue ?? homeComp.score ?? '-' }
+      };
+    });
+
+    const played = mapped.filter(g => g.completed).sort((a, b) => b.ts - a.ts);
+    const upcoming = mapped.filter(g => !g.completed).sort((a, b) => a.ts - b.ts);
+    $('searchStatus').textContent = `${name} (${cVal}) - ${played.length} Played / ${upcoming.length} Upcoming`;
+    $('searchSplit').hidden = false;
+    const onGameClick = id => showBoxscoreInto($('searchBoxscoreDiv'), id);
+    renderGameCards($('playedGamesGrid'), played, onGameClick, 'No played games yet.');
+    renderGameCards($('upcomingGamesGrid'), upcoming, onGameClick, 'No upcoming games scheduled.');
+  }
+
+  const setTab = active => {
+    [['liveTab', 'liveSection'], ['favTab', 'favSection'], ['searchTab', 'searchSection']].forEach(([t, s]) => {
+      $(s).hidden = t !== active;
+      $(t).classList.toggle('active', t === active);
+    });
+    if (active === 'favTab') showLast5ForAll();
+    if (active === 'searchTab') renderTeamButtons();
+  };
+
+  $('liveTab').onclick = () => setTab('liveTab');
+  $('favTab').onclick = () => setTab('favTab');
+  $('searchTab').onclick = () => setTab('searchTab');
+  $('pickBtn').onclick = () => { $('pickerDiv').hidden = !$('pickerDiv').hidden; drawPicker(); };
+  $('clearBtn').onclick = () => { favs = []; drawPicker(); updateFavLabel(); };
+  $('doneBtn').onclick = () => { $('pickerDiv').hidden = true; showLast5ForAll(); };
+
+  updateFavLabel();
+  loadScoreboard();
+  setInterval(() => { loadScoreboard(); if (openGameId && !$('liveSection').hidden) showBoxscoreInto($('boxscoreDiv'), openGameId); }, 15000);
+}
+start();
+</script>
+</body>
+</html>

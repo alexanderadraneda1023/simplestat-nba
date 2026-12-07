@@ -34,6 +34,7 @@
     .logo { width: 24px; height: 24px; vertical-align: middle; margin-right: 7px; }
     .win { color: #6ee7b7; font-weight: bold; }
     .loss { color: #fca5a5; font-weight: bold; }
+    .recap { margin-top: 16px; padding-top: 14px; border-top: 1px solid #2b2b33; line-height: 1.55; color: #e2e8f0; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
     th, td { border-bottom: 1px solid #2b2b33; padding: 7px; text-align: right; }
     th:first-child, td:first-child { text-align: left; }
@@ -178,22 +179,23 @@ async function start() {
   function renderGameCards(container, gamesList, onSelectGame, emptyText) {
     if (!gamesList.length) { container.innerHTML = `<div class="box"><small>${emptyText}</small></div>`; return; }
     container.innerHTML = gamesList.map(g => `
-      <button class="card ${g.state === 2 ? 'live' : ''}" data-id="${g.id}">
+      <button class="card ${g.state === 2 ? 'live' : ''}" data-id="${g.id}" data-state="${g.state}">
         <div class="line team-score"><span>${logoImg(g.away.tri)}<b>${g.away.tri}</b></span><b>${g.state === 1 ? '-' : g.away.score}</b></div>
         <div class="line team-score"><span>${logoImg(g.home.tri)}<b>${g.home.tri}</b></span><b>${g.state === 1 ? '-' : g.home.score}</b></div>
         <small>${g.status}</small>
       </button>`).join('');
-    container.querySelectorAll('.card').forEach(btn => { btn.onclick = () => onSelectGame(btn.dataset.id); });
+    container.querySelectorAll('.card').forEach(btn => { btn.onclick = () => onSelectGame(btn.dataset.id, Number(btn.dataset.state)); });
   }
 
-  async function showBoxscoreInto(boxEl, gameId) {
+  async function showBoxscoreInto(boxEl, gameId, isFinal) {
     boxEl.hidden = false;
     boxEl.innerHTML = '<p>Loading boxscore...</p>';
     boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     try {
       const b = await callApi('/boxscore/' + gameId);
       const table = t => `<h3>${logoImg(t.tri)}${norm(t.tri)} (${t.score})</h3><table><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>FG</th><th>3P</th></tr>${t.players.map(p => `<tr><td>${p.name}</td><td>${p.min}</td><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fg}</td><td>${p.tp}</td></tr>`).join('')}</table>`;
-      boxEl.innerHTML = table(b.away) + table(b.home);
+      const recap = (isFinal && b.summary) ? `<div class="recap"><b>Game Summary:</b><p>${b.summary}</p></div>` : '';
+      boxEl.innerHTML = table(b.away) + table(b.home) + recap;
     } catch (err) {
       boxEl.innerHTML = `<p>${err.message || 'Boxscore not available for this game yet.'}</p>`;
     }
@@ -203,7 +205,7 @@ async function start() {
     const data = await callApi('/scoreboard');
     const games = (data.games || []).sort((a, b) => (b.state === 2) - (a.state === 2));
     $('statusText').textContent = games.length ? `${data.date} - All Games` : 'No games today.';
-    renderGameCards($('gamesGrid'), games, id => { openGameId = id; showBoxscoreInto($('boxscoreDiv'), openGameId); }, 'No games today.');
+    renderGameCards($('gamesGrid'), games, (id, st) => { openGameId = id; showBoxscoreInto($('boxscoreDiv'), id, st === 3); }, 'No games today.');
   }
 
   function renderTeamButtons() {
@@ -243,7 +245,7 @@ async function start() {
     const upcoming = mapped.filter(g => !g.completed).sort((a, b) => a.ts - b.ts);
     $('searchStatus').textContent = `${name} (${cVal}) - ${played.length} Played / ${upcoming.length} Upcoming`;
     $('searchSplit').hidden = false;
-    const onGameClick = id => showBoxscoreInto($('searchBoxscoreDiv'), id);
+    const onGameClick = (id, st) => showBoxscoreInto($('searchBoxscoreDiv'), id, st === 3);
     renderGameCards($('playedGamesGrid'), played, onGameClick, 'No played games yet.');
     renderGameCards($('upcomingGamesGrid'), upcoming, onGameClick, 'No upcoming games scheduled.');
   }
@@ -266,7 +268,7 @@ async function start() {
 
   updateFavLabel();
   loadScoreboard();
-  setInterval(() => { loadScoreboard(); if (openGameId && !$('liveSection').hidden) showBoxscoreInto($('boxscoreDiv'), openGameId); }, 15000);
+  setInterval(() => { loadScoreboard(); if (openGameId && !$('liveSection').hidden) showBoxscoreInto($('boxscoreDiv'), openGameId, false); }, 15000);
 }
 start();
 </script>

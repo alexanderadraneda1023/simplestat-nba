@@ -7,8 +7,7 @@
   <style>
     body { margin: 0; background: #0a0a0c; color: #f2f2f2; font-family: Arial, sans-serif; font-size: 16px; }
     header { background: #8f141b; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
-    .left, .brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .left { gap: 22px; }
+    .left, .brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .left { gap: 22px; }
     .brand img { width: 55px; height: 55px; border-radius: 50%; object-fit: cover; object-position: top; }
     h1 { margin: 0; font-size: 28px; } h3 { margin: 16px 0 8px; font-size: 20px; } p { font-size: 16px; }
     .tab-link { background: none; border: none; color: #f5c2c6; font-size: 20px; font-weight: bold; padding: 4px 0; cursor: pointer; border-bottom: 2px solid transparent; }
@@ -30,24 +29,20 @@
     .card { background: #141418; border: 1px solid #2b2b33; padding: 18px 20px; text-align: left; width: 100%; font-size: 16px; }
     .card.live { border-color: #ff5a1f; }
     .line { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; flex-wrap: wrap; gap: 10px; }
-    .team-score { font-size: 24px; } .card small { font-size: 14px; color: #b5bcc6; }
+    .team-score { font-size: 24px; } .card small, .rec-tag { font-size: 15px; color: #b5bcc6; font-weight: normal; }
     .logo { width: 26px; height: 26px; vertical-align: middle; margin-right: 7px; }
     .win { color: #6ee7b7; font-weight: bold; } .loss { color: #fca5a5; font-weight: bold; }
     .recap { margin-top: 16px; padding-top: 14px; border-top: 1px solid #2b2b33; line-height: 1.6; color: #e2e8f0; }
     .player-link { background: none; border: none; padding: 0; color: #ff8c5a; font-size: 15px; font-weight: bold; text-align: left; text-decoration: underline; }
     .player-link:hover { color: #fff; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; }
-    th, td { border-bottom: 1px solid #2b2b33; padding: 8px; text-align: right; }
-    th:first-child, td:first-child { text-align: left; }
-    #playerSection, #playerSection p { font-size: 17px; }
-    #playerSection button { font-size: 16px; padding: 10px 15px; }
+    th, td { border-bottom: 1px solid #2b2b33; padding: 8px; text-align: right; } th:first-child, td:first-child { text-align: left; }
+    #playerSection, #playerSection p { font-size: 17px; } #playerSection button { font-size: 16px; padding: 10px 15px; }
     .player-header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 14px; }
     .headshot { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; object-position: top; background: #1c1c22; border: 2px solid #3a3a46; flex-shrink: 0; }
     .player-title { margin: 0 0 6px; font-size: 25px; display: flex; align-items: center; gap: 8px; }
     .player-meta { font-size: 16px; color: #cbd5e1; }
-    #playerStatsDiv table { font-size: 16px; }
-    #playerStatsDiv th, #playerStatsDiv td { padding: 10px 9px; }
-    #playerStatsDiv .logo { width: 28px; height: 28px; }
+    #playerStatsDiv table { font-size: 16px; } #playerStatsDiv th, #playerStatsDiv td { padding: 10px 9px; } #playerStatsDiv .logo { width: 28px; height: 28px; }
   </style>
 </head>
 <body>
@@ -117,10 +112,7 @@ const $ = id => document.getElementById(id);
 const getTeam = code => { const c = norm(code); return TEAMS.find(t => t[0] === c) || [c, c, ""]; };
 const bySlug = slug => TEAMS.find(t => t[2] === (slug || "").toLowerCase());
 const logoImg = code => { const slug = getTeam(code)[2]; return slug ? `<img class="logo" src="https://a.espncdn.com/i/teamlogos/nba/500/${slug}.png">` : ""; };
-const headshotUrl = (id, rawHref) => {
-  if (id) return `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=350&h=254`;
-  return rawHref || "";
-};
+const headshotUrl = (id, rawHref) => id ? `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=350&h=254` : (rawHref || "");
 const b64Url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const scheduleUrl = slug => `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/${slug}/schedule`;
 
@@ -156,6 +148,7 @@ async function start() {
   const storageKey = 'favs:' + tok.email;
   let favs = JSON.parse(localStorage.getItem(storageKey) || '[]');
   let openGameId = null, openGameState = null, activeSearchTeam = null, activePlayerId = null, rosterCache = null;
+  const recordCache = {};
 
   async function callApi(path) {
     const r = await fetch(cfg.apiUrl + path, { headers: { Authorization: 'Bearer ' + tok.id } });
@@ -164,6 +157,49 @@ async function start() {
     if (!r.ok) throw new Error(d.error || 'Could not load boxscore');
     return d;
   }
+
+  function setRecord(code, rec) {
+    const tri = norm(code), val = String(rec || '').trim();
+    if (tri && /^\d+-\d+$/.test(val)) recordCache[tri] = val;
+  }
+
+  function extractRecord(obj) {
+    for (const items of [obj?.record?.items, obj?.records, obj?.team?.record?.items, obj?.team?.records].filter(Array.isArray)) {
+      for (const it of items) {
+        const val = String(it?.summary || it?.displayValue || '').trim();
+        if (/^\d+-\d+$/.test(val)) return val;
+      }
+    }
+    const m = String(obj?.standingSummary || obj?.team?.standingSummary || '').match(/\b(\d+-\d+)\b/);
+    return m ? m[1] : "";
+  }
+
+  async function computeRecordFromSchedule(code, events) {
+    const [cVal, , slug] = getTeam(code);
+    const evs = events || (slug ? ((await (await fetch(scheduleUrl(slug))).json()).events || []) : []);
+    let w = 0, l = 0;
+    for (const ev of evs) {
+      const comp = ev.competitions?.[0];
+      if (!comp?.status?.type?.completed || (comp.seasonType?.type && comp.seasonType.type !== 2)) continue;
+      const c = comp.competitors || [], me = c.find(t => norm(t.team?.abbreviation) === cVal || t.team?.slug === slug), opp = c.find(t => t !== me);
+      if (!me || !opp) continue;
+      const myPts = Number(me.score?.displayValue ?? me.score), oppPts = Number(opp.score?.displayValue ?? opp.score);
+      if (me.winner === true || myPts > oppPts) w++; else if (me.winner === false || myPts < oppPts) l++;
+    }
+    return (w + l) > 0 ? `${w}-${l}` : "";
+  }
+
+  async function ensureRecords(codes) {
+    const missing = [...new Set(codes.map(norm))].filter(c => c && !recordCache[c]);
+    await Promise.all(missing.map(async c => {
+      const slug = getTeam(c)[2];
+      if (!slug) return;
+      try { const d = await (await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/${slug}`)).json(); setRecord(c, extractRecord(d.team) || extractRecord(d)); } catch (_) {}
+      if (!recordCache[c]) setRecord(c, await computeRecordFromSchedule(c));
+    }));
+  }
+
+  const recBadge = code => recordCache[norm(code)] ? `<span class="rec-tag">(${esc(recordCache[norm(code)])})</span>` : "";
 
   function updateFavLabel() {
     localStorage.setItem(storageKey, JSON.stringify(favs));
@@ -180,26 +216,21 @@ async function start() {
     updateFavLabel();
     if (!favs.length) { $('favResults').innerHTML = '<p>Click "Select Favourite Teams" and press Done to see their last 5 games.</p>'; return; }
     $('favResults').innerHTML = '<p>Loading last 5 games...</p>';
-    const cards = await Promise.all(favs.map(async tCode => {
-      const [cVal, name, slug] = getTeam(tCode);
-      const data = await (await fetch(scheduleUrl(slug))).json();
-      const past = (data.events || []).filter(e => e.competitions[0].status.type.completed).slice(-5).reverse();
-      const rows = past.map(e => {
-        const c = e.competitions[0].competitors;
-        const me = c.find(t => norm(t.team.abbreviation) === cVal || t.team.slug === slug) || c[0];
-        const opp = c.find(t => t !== me) || c[1], oppCode = norm(opp.team.abbreviation);
-        const myScore = me.score.displayValue ?? me.score, oppScore = opp.score.displayValue ?? opp.score;
-        const won = me.winner === true || Number(myScore) > Number(oppScore);
+    $('favResults').innerHTML = (await Promise.all(favs.map(async tCode => {
+      const [cVal, name, slug] = getTeam(tCode), evs = (await (await fetch(scheduleUrl(slug))).json()).events || [];
+      if (!recordCache[cVal]) setRecord(cVal, await computeRecordFromSchedule(cVal, evs));
+      const rows = evs.filter(e => e.competitions[0].status.type.completed).slice(-5).reverse().map(e => {
+        const c = e.competitions[0].competitors, me = c.find(t => norm(t.team.abbreviation) === cVal || t.team.slug === slug) || c[0], opp = c.find(t => t !== me) || c[1], oppCode = norm(opp.team.abbreviation);
+        const myScore = me.score.displayValue ?? me.score, oppScore = opp.score.displayValue ?? opp.score, won = me.winner === true || Number(myScore) > Number(oppScore);
         return `<div class="line"><span><b class="${won ? 'win' : 'loss'}">${won ? 'W' : 'L'}</b> ${me.homeAway === 'home' ? 'vs' : '@'} ${logoImg(oppCode)}${oppCode}</span><b>${myScore}-${oppScore}</b></div>`;
       }).join('');
-      return `<div class="box"><h3>${logoImg(cVal)}${name}</h3>${rows || 'No recent games'}</div>`;
-    }));
-    $('favResults').innerHTML = cards.join('');
+      return `<div class="box"><h3>${logoImg(cVal)}${name} ${recBadge(cVal)}</h3>${rows || 'No recent games'}</div>`;
+    }))).join('');
   }
 
   function renderGameCards(container, gamesList, onSelectGame, emptyText) {
     if (!gamesList.length) { container.innerHTML = `<div class="box"><small>${emptyText}</small></div>`; return; }
-    container.innerHTML = gamesList.map(g => `<button class="card ${g.state === 2 ? 'live' : ''}" data-id="${g.id}" data-state="${g.state}"><div class="line team-score"><span>${logoImg(g.away.tri)}<b>${g.away.tri}</b></span><b>${g.state === 1 ? '-' : g.away.score}</b></div><div class="line team-score"><span>${logoImg(g.home.tri)}<b>${g.home.tri}</b></span><b>${g.state === 1 ? '-' : g.home.score}</b></div><small>${g.status}</small></button>`).join('');
+    container.innerHTML = gamesList.map(g => `<button class="card ${g.state === 2 ? 'live' : ''}" data-id="${g.id}" data-state="${g.state}"><div class="line team-score"><span>${logoImg(g.away.tri)}<b>${g.away.tri}</b> ${recBadge(g.away.tri)}</span><b>${g.state === 1 ? '-' : g.away.score}</b></div><div class="line team-score"><span>${logoImg(g.home.tri)}<b>${g.home.tri}</b> ${recBadge(g.home.tri)}</span><b>${g.state === 1 ? '-' : g.home.score}</b></div><small>${g.status}</small></button>`).join('');
     container.querySelectorAll('.card').forEach(btn => { btn.onclick = () => onSelectGame(btn.dataset.id, Number(btn.dataset.state)); });
   }
 
@@ -208,16 +239,17 @@ async function start() {
     boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     try {
       const b = await callApi('/boxscore/' + gameId);
-      const table = t => `<h3>${logoImg(t.tri)}${norm(t.tri)} (${t.score})</h3><table><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>FG</th><th>3P</th></tr>${t.players.map(p => `<tr><td><button class="player-link" data-player="${esc(p.name)}" data-team="${norm(t.tri)}">${esc(p.name)}</button></td><td>${p.min}</td><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fg}</td><td>${p.tp}</td></tr>`).join('')}</table>`;
-      const recap = (isFinal && b.summary) ? `<div class="recap"><b>Game Summary:</b><p>${b.summary}</p></div>` : '';
-      boxEl.innerHTML = table(b.away) + table(b.home) + recap;
+      await ensureRecords([b.away?.tri, b.home?.tri]);
+      const table = t => `<h3>${logoImg(t.tri)}${norm(t.tri)} ${recBadge(t.tri)} (${t.score})</h3><table><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>FG</th><th>3P</th></tr>${t.players.map(p => `<tr><td><button class="player-link" data-player="${esc(p.name)}" data-team="${norm(t.tri)}">${esc(p.name)}</button></td><td>${p.min}</td><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fg}</td><td>${p.tp}</td></tr>`).join('')}</table>`;
+      boxEl.innerHTML = table(b.away) + table(b.home) + ((isFinal && b.summary) ? `<div class="recap"><b>Game Summary:</b><p>${b.summary}</p></div>` : '');
       boxEl.querySelectorAll('.player-link').forEach(btn => { btn.onclick = () => openPlayerByName(btn.dataset.player, btn.dataset.team); });
     } catch (err) { boxEl.innerHTML = `<p>${err.message || 'Boxscore not available for this game yet.'}</p>`; }
   }
 
   async function loadScoreboard() {
-    const data = await callApi('/scoreboard');
-    const games = (data.games || []).sort((a, b) => (b.state === 2) - (a.state === 2));
+    const data = await callApi('/scoreboard'), games = (data.games || []).sort((a, b) => (b.state === 2) - (a.state === 2));
+    for (const g of games) { setRecord(g.away?.tri, g.away?.record); setRecord(g.home?.tri, g.home?.record); }
+    await ensureRecords(games.flatMap(g => [g.away?.tri, g.home?.tri]));
     $('statusText').textContent = games.length ? `${data.date} - All Games` : 'No games today.';
     renderGameCards($('gamesGrid'), games, (id, st) => { openGameId = id; openGameState = st; showBoxscoreInto($('boxscoreDiv'), id, st === 3); }, 'No games today.');
   }
@@ -232,37 +264,28 @@ async function start() {
     const [cVal, name, slug] = getTeam(tri);
     $('searchBoxscoreDiv').hidden = true; $('searchSplit').hidden = true;
     $('searchStatus').textContent = `Loading ${name} season games...`;
-    const data = await (await fetch(scheduleUrl(slug))).json();
-    const mapped = (data.events || []).map(ev => {
-      const comp = ev.competitions?.[0] || {}, c = comp.competitors || [];
-      const home = c.find(t => t.homeAway === 'home') || c[0] || {}, away = c.find(t => t.homeAway === 'away') || c[1] || {};
-      const completed = Boolean(comp.status?.type?.completed);
-      const state = (!completed && comp.status?.type?.state === 'in') ? 2 : (completed ? 3 : 1);
-      const dStr = ev.date ? new Date(ev.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-      const det = comp.status?.type?.shortDetail || comp.status?.type?.description || '';
-      return {
-        id: comp.id || ev.id, ts: ev.date ? new Date(ev.date).getTime() : 0, completed, state,
-        status: dStr ? `${dStr} • ${det}` : det,
-        away: { tri: (bySlug(away.team?.slug) || [norm(away.team?.abbreviation || 'AWAY')])[0], score: away.score?.displayValue ?? away.score ?? '-' },
-        home: { tri: (bySlug(home.team?.slug) || [norm(home.team?.abbreviation || 'HOME')])[0], score: home.score?.displayValue ?? home.score ?? '-' }
-      };
+    const evs = (await (await fetch(scheduleUrl(slug))).json()).events || [];
+    if (!recordCache[cVal]) setRecord(cVal, await computeRecordFromSchedule(cVal, evs));
+    const mapped = evs.map(ev => {
+      const comp = ev.competitions?.[0] || {}, c = comp.competitors || [], home = c.find(t => t.homeAway === 'home') || c[0] || {}, away = c.find(t => t.homeAway === 'away') || c[1] || {};
+      const homeTri = (bySlug(home.team?.slug) || [norm(home.team?.abbreviation || 'HOME')])[0], awayTri = (bySlug(away.team?.slug) || [norm(away.team?.abbreviation || 'AWAY')])[0];
+      setRecord(homeTri, extractRecord(home)); setRecord(awayTri, extractRecord(away));
+      const completed = Boolean(comp.status?.type?.completed), state = (!completed && comp.status?.type?.state === 'in') ? 2 : (completed ? 3 : 1);
+      const dStr = ev.date ? new Date(ev.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '', det = comp.status?.type?.shortDetail || comp.status?.type?.description || '';
+      return { id: comp.id || ev.id, ts: ev.date ? new Date(ev.date).getTime() : 0, completed, state, status: dStr ? `${dStr} • ${det}` : det, away: { tri: awayTri, score: away.score?.displayValue ?? away.score ?? '-' }, home: { tri: homeTri, score: home.score?.displayValue ?? home.score ?? '-' } };
     });
-    const played = mapped.filter(g => g.completed).sort((a, b) => b.ts - a.ts);
-    const upcoming = mapped.filter(g => !g.completed).sort((a, b) => a.ts - b.ts);
-    $('searchStatus').textContent = `${name} (${cVal}) - ${played.length} Played / ${upcoming.length} Upcoming`;
+    await ensureRecords(mapped.flatMap(g => [g.away.tri, g.home.tri]));
+    $('searchStatus').textContent = `${name} (${cVal}) - ${mapped.filter(g => g.completed).length} Played / ${mapped.filter(g => !g.completed).length} Upcoming`;
     $('searchSplit').hidden = false;
     const onGameClick = (id, st) => showBoxscoreInto($('searchBoxscoreDiv'), id, st === 3);
-    renderGameCards($('playedGamesGrid'), played, onGameClick, 'No played games yet.');
-    renderGameCards($('upcomingGamesGrid'), upcoming, onGameClick, 'No upcoming games scheduled.');
+    renderGameCards($('playedGamesGrid'), mapped.filter(g => g.completed).sort((a, b) => b.ts - a.ts), onGameClick, 'No played games yet.');
+    renderGameCards($('upcomingGamesGrid'), mapped.filter(g => !g.completed).sort((a, b) => a.ts - b.ts), onGameClick, 'No upcoming games scheduled.');
   }
 
   async function getAllPlayers() {
     if (rosterCache) return rosterCache;
     rosterCache = (await Promise.all(TEAMS.map(async ([tri, , slug]) => {
-      try {
-        const d = await (await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/${slug}/roster`)).json();
-        return (d.athletes || []).map(a => ({ id: a.id, name: a.displayName, team: tri, pos: a.position?.abbreviation || "", img: headshotUrl(a.id, a.headshot?.href) }));
-      } catch (_) { return []; }
+      try { const d = await (await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/${slug}/roster`)).json(); return (d.athletes || []).map(a => ({ id: a.id, name: a.displayName, team: tri, pos: a.position?.abbreviation || "", img: headshotUrl(a.id, a.headshot?.href) })); } catch (_) { return []; }
     }))).flat();
     return rosterCache;
   }
@@ -271,14 +294,12 @@ async function start() {
     const q = cleanName(query);
     if (!q) { $('playerStatus').textContent = 'Enter a player name to search.'; return; }
     $('playerStatus').textContent = `Searching for "${query}"...`;
-    const all = await getAllPlayers(), exact = all.filter(p => cleanName(p.name) === q);
-    const matches = exact.length ? exact : all.filter(p => cleanName(p.name).includes(q));
+    const all = await getAllPlayers(), exact = all.filter(p => cleanName(p.name) === q), matches = exact.length ? exact : all.filter(p => cleanName(p.name).includes(q));
     if (!matches.length) { $('playerMatches').innerHTML = ''; $('playerStatsDiv').hidden = true; $('playerStatus').textContent = `No active NBA player found matching "${query}".`; return; }
     $('playerMatches').innerHTML = matches.slice(0, 18).map(p => `<button class="pick-team-btn ${activePlayerId === p.id ? 'selected' : ''}" data-pid="${p.id}">${logoImg(p.team)}${esc(p.name)} (${p.team}${p.pos ? ' • ' + p.pos : ''})</button>`).join('');
     $('playerMatches').querySelectorAll('button').forEach(btn => { btn.onclick = () => { const picked = matches.find(m => String(m.id) === btn.dataset.pid); if (picked) loadPlayerGameLog(picked); }; });
     const chosen = (autoPickTeam && matches.find(p => p.team === autoPickTeam)) || (matches.length === 1 ? matches[0] : null);
-    if (chosen) loadPlayerGameLog(chosen);
-    else $('playerStatus').textContent = `Select a player below (${matches.length} matches):`;
+    if (chosen) loadPlayerGameLog(chosen); else $('playerStatus').textContent = `Select a player below (${matches.length} matches):`;
   }
 
   async function loadPlayerGameLog(player) {
@@ -287,15 +308,11 @@ async function start() {
     $('playerStatus').textContent = `Showing ${player.name} (${player.team}) - All Games This Season`;
     try {
       const data = await (await fetch(`https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/${player.id}/gamelog`)).json();
-      const labels = data.labels || [], eventsMap = data.events || {}, rows = [];
-      const val = (s, k) => { const i = labels.indexOf(k); return (i >= 0 && s[i] !== undefined) ? s[i] : '-'; };
+      const labels = data.labels || [], eventsMap = data.events || {}, rows = [], val = (s, k) => { const i = labels.indexOf(k); return (i >= 0 && s[i] !== undefined) ? s[i] : '-'; };
       for (const st of (data.seasonTypes || [])) for (const cat of (st.categories || [])) for (const ev of (cat.events || [])) {
         const meta = eventsMap[ev.eventId] || {}, s = ev.stats || [], oppTri = norm(meta.opponent?.abbreviation || ''), resTxt = meta.gameResult || '';
         const dStr = meta.gameDate ? new Date(meta.gameDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-        rows.push({
-          ts: meta.gameDate ? new Date(meta.gameDate).getTime() : 0,
-          html: `<tr><td>${dStr}</td><td>${meta.atVs || ''} ${logoImg(oppTri)}${oppTri}</td><td><b class="${resTxt.startsWith('W') ? 'win' : (resTxt.startsWith('L') ? 'loss' : '')}">${esc(resTxt)}</b> ${esc(meta.score || '')}</td><td>${val(s,'MIN')}</td><td><b>${val(s,'PTS')}</b></td><td>${val(s,'REB')}</td><td>${val(s,'AST')}</td><td>${val(s,'FG')}</td><td>${val(s,'3PT')}</td><td>${val(s,'STL')}</td><td>${val(s,'BLK')}</td></tr>`
-        });
+        rows.push({ ts: meta.gameDate ? new Date(meta.gameDate).getTime() : 0, html: `<tr><td>${dStr}</td><td>${meta.atVs || ''} ${logoImg(oppTri)}${oppTri}</td><td><b class="${resTxt.startsWith('W') ? 'win' : (resTxt.startsWith('L') ? 'loss' : '')}">${esc(resTxt)}</b> ${esc(meta.score || '')}</td><td>${val(s,'MIN')}</td><td><b>${val(s,'PTS')}</b></td><td>${val(s,'REB')}</td><td>${val(s,'AST')}</td><td>${val(s,'FG')}</td><td>${val(s,'3PT')}</td><td>${val(s,'STL')}</td><td>${val(s,'BLK')}</td></tr>` });
       }
       rows.sort((a, b) => b.ts - a.ts);
       const photo = player.img ? `<img class="headshot" src="${player.img}" onerror="this.style.display='none'">` : '';

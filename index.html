@@ -15,7 +15,7 @@
     .tab-link.active { color: #fff; border-bottom-color: #fff; }
     button { background: #1c1c22; color: #fff; border: 1px solid #444; padding: 9px 14px; font-size: 15px; cursor: pointer; }
     button.orange { background: #ff5a1f; color: #000; border-color: #ff5a1f; font-weight: bold; }
-    input[type="text"] { background: #0a0a0c; color: #fff; border: 1px solid #444; padding: 10px 14px; font-size: 16px; width: 320px; max-width: 100%; }
+    input[type="text"] { background: #0a0a0c; color: #fff; border: 1px solid #444; padding: 11px 15px; font-size: 17px; width: 340px; max-width: 100%; }
     main { max-width: 1400px; width: 92%; margin: 24px auto; }
     .box { background: #141418; border: 1px solid #2b2b33; padding: 18px; margin-bottom: 18px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
@@ -32,7 +32,6 @@
     .line { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; flex-wrap: wrap; gap: 10px; }
     .team-score { font-size: 24px; } .card small { font-size: 14px; color: #b5bcc6; }
     .logo { width: 26px; height: 26px; vertical-align: middle; margin-right: 7px; }
-    .headshot { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: #1c1c22; border: 1px solid #333; }
     .win { color: #6ee7b7; font-weight: bold; } .loss { color: #fca5a5; font-weight: bold; }
     .recap { margin-top: 16px; padding-top: 14px; border-top: 1px solid #2b2b33; line-height: 1.6; color: #e2e8f0; }
     .player-link { background: none; border: none; padding: 0; color: #ff8c5a; font-size: 15px; font-weight: bold; text-align: left; text-decoration: underline; }
@@ -40,6 +39,15 @@
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; }
     th, td { border-bottom: 1px solid #2b2b33; padding: 8px; text-align: right; }
     th:first-child, td:first-child { text-align: left; }
+    #playerSection, #playerSection p { font-size: 17px; }
+    #playerSection button { font-size: 16px; padding: 10px 15px; }
+    .player-header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 14px; }
+    .headshot { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; object-position: top; background: #1c1c22; border: 2px solid #3a3a46; flex-shrink: 0; }
+    .player-title { margin: 0 0 6px; font-size: 25px; display: flex; align-items: center; gap: 8px; }
+    .player-meta { font-size: 16px; color: #cbd5e1; }
+    #playerStatsDiv table { font-size: 16px; }
+    #playerStatsDiv th, #playerStatsDiv td { padding: 10px 9px; }
+    #playerStatsDiv .logo { width: 28px; height: 28px; }
   </style>
 </head>
 <body>
@@ -109,6 +117,10 @@ const $ = id => document.getElementById(id);
 const getTeam = code => { const c = norm(code); return TEAMS.find(t => t[0] === c) || [c, c, ""]; };
 const bySlug = slug => TEAMS.find(t => t[2] === (slug || "").toLowerCase());
 const logoImg = code => { const slug = getTeam(code)[2]; return slug ? `<img class="logo" src="https://a.espncdn.com/i/teamlogos/nba/500/${slug}.png">` : ""; };
+const headshotUrl = (id, rawHref) => {
+  if (id) return `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=350&h=254`;
+  return rawHref || "";
+};
 const b64Url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const scheduleUrl = slug => `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/${slug}/schedule`;
 
@@ -249,7 +261,7 @@ async function start() {
     rosterCache = (await Promise.all(TEAMS.map(async ([tri, , slug]) => {
       try {
         const d = await (await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/${slug}/roster`)).json();
-        return (d.athletes || []).map(a => ({ id: a.id, name: a.displayName, team: tri, pos: a.position?.abbreviation || "", img: a.headshot?.href || "" }));
+        return (d.athletes || []).map(a => ({ id: a.id, name: a.displayName, team: tri, pos: a.position?.abbreviation || "", img: headshotUrl(a.id, a.headshot?.href) }));
       } catch (_) { return []; }
     }))).flat();
     return rosterCache;
@@ -287,7 +299,7 @@ async function start() {
       }
       rows.sort((a, b) => b.ts - a.ts);
       const photo = player.img ? `<img class="headshot" src="${player.img}" onerror="this.style.display='none'">` : '';
-      $('playerStatsDiv').innerHTML = `<div class="line" style="justify-content:flex-start;gap:14px">${photo}<div><h3 style="margin:0">${logoImg(player.team)}${esc(player.name)}</h3><small>${getTeam(player.team)[1]}${player.pos ? ' • ' + player.pos : ''} • ${rows.length} Games Played</small></div></div>` +
+      $('playerStatsDiv').innerHTML = `<div class="player-header">${photo}<div><h3 class="player-title">${logoImg(player.team)}${esc(player.name)}</h3><div class="player-meta">${getTeam(player.team)[1]}${player.pos ? ' • ' + player.pos : ''} • ${rows.length} Games Played</div></div></div>` +
         (rows.length ? `<table><tr><th>Date</th><th>Opponent</th><th>Result</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>FG</th><th>3P</th><th>STL</th><th>BLK</th></tr>${rows.map(r => r.html).join('')}</table>` : '<p>No regular-season games logged yet for this player.</p>');
     } catch (_) { $('playerStatsDiv').innerHTML = `<p>Could not load game log for ${esc(player.name)} right now.</p>`; }
   }

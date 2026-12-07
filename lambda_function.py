@@ -191,23 +191,52 @@ def _boxscore_payload(gid):
         "home": home_box,
     }
 
+def _num(val):
+    try:
+        return int(str(val).split("-")[0])
+    except Exception:
+        return 0
+
+def _pct(make_att):
+    try:
+        m, a = [int(x) for x in str(make_att).split("-")]
+        return f"{round((m / a) * 100)}%" if a else None
+    except Exception:
+        return None
+
 def build_final_summary(away, home):
-    a_pts, h_pts = int(away["score"]), int(home["score"])
-    win, lose = (away, home) if a_pts > h_pts else (home, away)
-    margin = abs(a_pts - h_pts)
-    top_player = max(
-        win["players"] + lose["players"],
-        key=lambda p: int(str(p.get("pts", "0")).split()[0] or 0),
-        default=None,
-    )
-    leader_txt = (
-        f" {top_player['name']} led the way with {top_player['pts']} points, {top_player['reb']} rebounds, and {top_player['ast']} assists."
-        if top_player else ""
-    )
-    return (
-        f"In a finalized matchup, {win['tri']} defeated {lose['tri']} {win['score']}-{lose['score']} "
-        f"in a {margin}-point game.{leader_txt}"
-    )
+    a_pts, h_pts = _num(away.get("score")), _num(home.get("score"))
+    win, lose = (home, away) if h_pts >= a_pts else (away, home)
+    margin = abs(h_pts - a_pts)
+
+    w_players = sorted(win.get("players") or [], key=lambda p: _num(p.get("pts")), reverse=True)
+    l_players = sorted(lose.get("players") or [], key=lambda p: _num(p.get("pts")), reverse=True)
+
+    s1 = f"{win['tri']} defeated {lose['tri']} {max(a_pts, h_pts)}-{min(a_pts, h_pts)} in a {margin}-point game."
+
+    parts = []
+    if w_players:
+        w1 = w_players[0]
+        fg1 = f" ({_pct(w1.get('fg'))} FG)" if _pct(w1.get("fg")) else ""
+        parts.append(f"{w1['name']} led {win['tri']} with {w1['pts']} PTS, {w1['reb']} REB, and {w1['ast']} AST{fg1}.")
+    if len(w_players) > 1 and _num(w_players[1].get("pts")) >= 10:
+        w2 = w_players[1]
+        parts.append(f"{w2['name']} added {w2['pts']} PTS and {w2['reb']} REB to back up the effort.")
+
+    if l_players:
+        l1 = l_players[0]
+        tp1 = f" with {l1['tp']} from deep" if _num(l1.get("tp")) >= 3 else ""
+        parts.append(f"For {lose['tri']}, {l1['name']} finished with {l1['pts']} PTS, {l1['reb']} REB, and {l1['ast']} AST{tp1}.")
+
+    w_reb = sum(_num(p.get("reb")) for p in w_players)
+    l_reb = sum(_num(p.get("reb")) for p in l_players)
+    if w_reb or l_reb:
+        leader_reb = win["tri"] if w_reb >= l_reb else lose["tri"]
+        parts.append(f"{leader_reb} held the edge on the glass ({max(w_reb, l_reb)}-{min(w_reb, l_reb)} recorded rebounds).")
+
+    pace = "a tight finish down the stretch." if margin <= 5 else ("a steady separation." if margin <= 14 else "a wide scoring margin.")
+    parts.append(f"Overall, it shaped up as {pace}")
+    return " ".join([s1] + parts)
     
 def handler(event, _ctx):
     route = event.get("rawPath", "")

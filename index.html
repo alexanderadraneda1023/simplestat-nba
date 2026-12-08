@@ -9,10 +9,9 @@
     header { background: #8f141b; padding: 18px 34px; min-height: 82px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
     .left, .brand { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; } .left { gap: 26px; }
     .brand img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; object-position: top; }
-    h1 { margin: 0; font-size: 32px; } h3 { margin: 16px 0 8px; font-size: 21px; } p { font-size: 17px; }
+    h1 { margin: 0; font-size: 32px; } h3 { margin: 16px 0 8px; font-size: 21px; } p, #userEmail { font-size: 17px; }
     .tab-link { background: none; border: none; color: #f5c2c6; font-size: 22px; font-weight: bold; padding: 4px 0; cursor: pointer; border-bottom: 2px solid transparent; }
     .tab-link.active { color: #fff; border-bottom-color: #fff; }
-    #userEmail { font-size: 17px; }
     button { background: #1c1c22; color: #fff; border: 1px solid #444; padding: 10px 16px; font-size: 16px; cursor: pointer; }
     button.orange { background: #ff5a1f; color: #000; border-color: #ff5a1f; font-weight: bold; }
     input[type="text"] { background: #0a0a0c; color: #fff; border: 1px solid #444; padding: 11px 15px; font-size: 17px; width: 340px; max-width: 100%; }
@@ -23,14 +22,13 @@
     .last-play-text { margin: 0; font-size: 18px; color: #f8fafc; line-height: 1.45; }
     .last-play-clock { font-size: 14px; color: #b5bcc6; font-weight: normal; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(315px, 1fr)); gap: 18px; }
-    #favResults { grid-template-columns: repeat(4, minmax(310px, 1fr)); gap: 18px; }
+    #favResults { grid-template-columns: repeat(4, minmax(310px, 1fr)); }
     @media (max-width: 1280px) { #favResults { grid-template-columns: repeat(2, minmax(290px, 1fr)); } }
     @media (max-width: 680px) { #favResults { grid-template-columns: 1fr; } }
     #favResults .box { padding: 22px; margin-bottom: 0; }
     #favResults h3 { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 19px; margin-top: 0; }
-    #favResults h3 .logo { margin-right: 2px; flex-shrink: 0; }
-    #favResults .rec-tag { white-space: nowrap; flex-shrink: 0; font-size: 15px; }
-    #gamesGrid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+    #favResults h3 .logo, #favResults .rec-tag { flex-shrink: 0; white-space: nowrap; }
+    #gamesGrid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
     .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
     .half-list { display: grid; grid-template-columns: 1fr; gap: 14px; }
     @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
@@ -106,38 +104,35 @@
 </main>
 <script>
 const TEAMS = [
-  ["ATL","Atlanta Hawks","atl"],["BOS","Boston Celtics","bos"],["BKN","Brooklyn Nets","bkn"],
-  ["CHA","Charlotte Hornets","cha"],["CHI","Chicago Bulls","chi"],["CLE","Cleveland Cavaliers","cle"],
-  ["DAL","Dallas Mavericks","dal"],["DEN","Denver Nuggets","den"],["DET","Detroit Pistons","det"],
-  ["GSW","Golden State Warriors","gs"],["HOU","Houston Rockets","hou"],["IND","Indiana Pacers","ind"],
-  ["LAC","LA Clippers","lac"],["LAL","Los Angeles Lakers","lal"],["MEM","Memphis Grizzlies","mem"],
-  ["MIA","Miami Heat","mia"],["MIL","Milwaukee Bucks","mil"],["MIN","Minnesota Timberwolves","min"],
-  ["NOP","New Orleans Pelicans","no"],["NYK","New York Knicks","ny"],["OKC","Oklahoma City Thunder","okc"],
-  ["ORL","Orlando Magic","orl"],["PHI","Philadelphia 76ers","phi"],["PHX","Phoenix Suns","phx"],
-  ["POR","Portland Trail Blazers","por"],["SAC","Sacramento Kings","sac"],["SAS","San Antonio Spurs","sa"],
-  ["TOR","Toronto Raptors","tor"],["UTA","Utah Jazz","utah"],["WAS","Washington Wizards","wsh"]
+  ["ATL","Atlanta Hawks","atl"],["BOS","Boston Celtics","bos"],["BKN","Brooklyn Nets","bkn"],["CHA","Charlotte Hornets","cha"],["CHI","Chicago Bulls","chi"],
+  ["CLE","Cleveland Cavaliers","cle"],["DAL","Dallas Mavericks","dal"],["DEN","Denver Nuggets","den"],["DET","Detroit Pistons","det"],["GSW","Golden State Warriors","gs"],
+  ["HOU","Houston Rockets","hou"],["IND","Indiana Pacers","ind"],["LAC","LA Clippers","lac"],["LAL","Los Angeles Lakers","lal"],["MEM","Memphis Grizzlies","mem"],
+  ["MIA","Miami Heat","mia"],["MIL","Milwaukee Bucks","mil"],["MIN","Minnesota Timberwolves","min"],["NOP","New Orleans Pelicans","no"],["NYK","New York Knicks","ny"],
+  ["OKC","Oklahoma City Thunder","okc"],["ORL","Orlando Magic","orl"],["PHI","Philadelphia 76ers","phi"],["PHX","Phoenix Suns","phx"],["POR","Portland Trail Blazers","por"],
+  ["SAC","Sacramento Kings","sac"],["SAS","San Antonio Spurs","sa"],["TOR","Toronto Raptors","tor"],["UTA","Utah Jazz","utah"],["WAS","Washington Wizards","wsh"]
 ];
 const ALIAS = { SA: "SAS", NO: "NOP", NY: "NYK", GS: "GSW", WSH: "WAS", UTAH: "UTA" };
-const norm = raw => ALIAS[(raw || "").toUpperCase()] || (raw || "").toUpperCase();
+const norm = r => ALIAS[(r || "").toUpperCase()] || (r || "").toUpperCase();
 const cleanName = s => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const $ = id => document.getElementById(id);
-const getTeam = code => { const c = norm(code); return TEAMS.find(t => t[0] === c) || [c, c, ""]; };
-const bySlug = slug => TEAMS.find(t => t[2] === (slug || "").toLowerCase());
-const logoImg = code => { const slug = getTeam(code)[2]; return slug ? `<img class="logo" src="https://a.espncdn.com/i/teamlogos/nba/500/${slug}.png">` : ""; };
-const headshotUrl = (id, rawHref) => id ? `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=350&h=254` : (rawHref || "");
+const getTeam = c => { const k = norm(c); return TEAMS.find(t => t[0] === k) || [k, k, ""]; };
+const bySlug = s => TEAMS.find(t => t[2] === (s || "").toLowerCase());
+const logoImg = c => { const slug = getTeam(c)[2]; return slug ? `<img class="logo" src="https://a.espncdn.com/i/teamlogos/nba/500/${slug}.png">` : ""; };
+const headshotUrl = (id, raw) => id ? `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=350&h=254` : (raw || "");
 const b64Url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const scheduleUrl = slug => `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/${slug}/schedule`;
+const summaryUrl = id => `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${encodeURIComponent(id)}&_=${Date.now()}`;
 
 async function start() {
   const cfg = await (await fetch('/config.json', { cache: 'no-store' })).json();
   const redirect = location.origin + '/', authUrl = 'https://' + cfg.cognitoDomain;
 
   async function login() {
-    const verifier = b64Url(crypto.getRandomValues(new Uint8Array(32)));
-    sessionStorage.setItem('pkce', verifier);
-    const challenge = b64Url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-    location.href = `${authUrl}/login?client_id=${cfg.clientId}&response_type=code&scope=openid+email&redirect_uri=${encodeURIComponent(redirect)}&code_challenge_method=S256&code_challenge=${challenge}`;
+    const v = b64Url(crypto.getRandomValues(new Uint8Array(32)));
+    sessionStorage.setItem('pkce', v);
+    const ch = b64Url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+    location.href = `${authUrl}/login?client_id=${cfg.clientId}&response_type=code&scope=openid+email&redirect_uri=${encodeURIComponent(redirect)}&code_challenge_method=S256&code_challenge=${ch}`;
   }
 
   const code = new URLSearchParams(location.search).get('code');
@@ -164,7 +159,7 @@ async function start() {
   const recordCache = {}, livePlayCache = {};
 
   async function callApi(path) {
-    const r = await fetch(cfg.apiUrl + path, { headers: { Authorization: 'Bearer ' + tok.id } });
+    const r = await fetch(cfg.apiUrl + path, { headers: { Authorization: 'Bearer ' + tok.id }, cache: 'no-store' });
     if (r.status === 401) { sessionStorage.removeItem('tok'); return login(); }
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || 'Could not load boxscore');
@@ -178,10 +173,7 @@ async function start() {
 
   function extractRecord(obj) {
     for (const items of [obj?.record?.items, obj?.records, obj?.team?.record?.items, obj?.team?.records].filter(Array.isArray)) {
-      for (const it of items) {
-        const val = String(it?.summary || it?.displayValue || '').trim();
-        if (/^\d+-\d+$/.test(val)) return val;
-      }
+      for (const it of items) { const v = String(it?.summary || it?.displayValue || '').trim(); if (/^\d+-\d+$/.test(v)) return v; }
     }
     const m = String(obj?.standingSummary || obj?.team?.standingSummary || '').match(/\b(\d+-\d+)\b/);
     return m ? m[1] : "";
@@ -212,9 +204,9 @@ async function start() {
     }));
   }
 
-  const recBadge = code => recordCache[norm(code)] ? `<span class="rec-tag">(${esc(recordCache[norm(code)])})</span>` : "";
+  const recBadge = c => recordCache[norm(c)] ? `<span class="rec-tag">(${esc(recordCache[norm(c)])})</span>` : "";
 
-  function findLatestPlayFromSummary(summaryData) {
+  function parseLastPlay(summaryData) {
     const plays = summaryData?.plays;
     if (Array.isArray(plays) && plays.length) {
       const last = plays[plays.length - 1];
@@ -222,31 +214,20 @@ async function start() {
       const clock = [last?.period?.displayValue ? `Q${last.period.number || last.period.displayValue}` : "", last?.clock?.displayValue || ""].filter(Boolean).join(" • ");
       if (text) return { text, clock };
     }
-    const situation = summaryData?.header?.competitions?.[0]?.situation?.lastPlay;
-    if (situation?.text) {
-      const clock = [situation?.period?.number ? `Q${situation.period.number}` : "", situation?.clock?.displayValue || ""].filter(Boolean).join(" • ");
-      return { text: situation.text, clock };
-    }
+    const sit = summaryData?.header?.competitions?.[0]?.situation?.lastPlay;
+    if (sit?.text) return { text: sit.text, clock: [sit?.period?.number ? `Q${sit.period.number}` : "", sit?.clock?.displayValue || ""].filter(Boolean).join(" • ") };
     return null;
   }
 
   async function showLastPlayForLiveGame(gameId, isLive) {
     const box = $('lastPlayDiv');
-    if (!isLive) {
-      box.hidden = true;
-      box.innerHTML = '';
-      return;
-    }
-
+    if (!isLive) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
     const cached = livePlayCache[gameId];
     box.innerHTML = `<div class="last-play-title"><span>LAST PLAY</span><span class="last-play-clock">${esc(cached?.clock || 'Updating...')}</span></div><p class="last-play-text">${esc(cached?.text || 'Loading latest play...')}</p>`;
-
     try {
-      const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${encodeURIComponent(gameId)}`);
-      if (!res.ok) throw new Error('Summary fetch failed');
-      const data = await res.json();
-      const latest = findLatestPlayFromSummary(data);
+      const d = await (await fetch(summaryUrl(gameId), { cache: 'no-store' })).json();
+      const latest = parseLastPlay(d);
       if (latest) {
         livePlayCache[gameId] = latest;
         box.innerHTML = `<div class="last-play-title"><span>LAST PLAY</span><span class="last-play-clock">${esc(latest.clock || 'Live')}</span></div><p class="last-play-text">${esc(latest.text)}</p>`;
@@ -254,10 +235,37 @@ async function start() {
         box.innerHTML = `<div class="last-play-title"><span>LAST PLAY</span></div><p class="last-play-text">No play-by-play update available yet.</p>`;
       }
     } catch (_) {
-      if (!cached) {
-        box.innerHTML = `<div class="last-play-title"><span>LAST PLAY</span></div><p class="last-play-text">Could not load the latest play right now.</p>`;
+      if (!cached) box.innerHTML = `<div class="last-play-title"><span>LAST PLAY</span></div><p class="last-play-text">Could not load the latest play right now.</p>`;
+    }
+  }
+
+  function extractTurnovers(summaryData) {
+    const byId = {}, byName = {};
+    for (const grp of (summaryData?.boxscore?.players || [])) {
+      for (const blk of (grp?.statistics || [])) {
+        const keys = (blk?.keys || blk?.labels || blk?.names || []).map(k => String(k || '').toUpperCase());
+        const idx = keys.findIndex(k => k === 'TO' || k === 'TOV' || k === 'TURNOVERS');
+        if (idx < 0) continue;
+        for (const ath of (blk?.athletes || [])) {
+          const val = ath?.stats?.[idx];
+          if (val === undefined || val === null || val === '') continue;
+          const pid = String(ath?.athlete?.id || ''), pname = cleanName(ath?.athlete?.displayName || ath?.athlete?.shortName || '');
+          if (pid) byId[pid] = String(val);
+          if (pname) byName[pname] = String(val);
+        }
       }
     }
+    return { byId, byName };
+  }
+
+  function playerTo(p, maps) {
+    const v = p?.to ?? p?.tov ?? p?.turnovers;
+    if (v !== undefined && v !== null && v !== '') return esc(v);
+    const pid = String(p?.id ?? p?.athleteId ?? '');
+    if (pid && maps.byId[pid] !== undefined) return esc(maps.byId[pid]);
+    const cn = cleanName(p?.name ?? '');
+    if (cn && maps.byName[cn] !== undefined) return esc(maps.byName[cn]);
+    return '-';
   }
 
   function updateFavLabel() {
@@ -294,12 +302,15 @@ async function start() {
   }
 
   async function showBoxscoreInto(boxEl, gameId, isFinal) {
-    boxEl.hidden = false; boxEl.innerHTML = '<p>Loading boxscore...</p>';
-    boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const firstOpen = boxEl.hidden;
+    boxEl.hidden = false;
+    if (firstOpen) { boxEl.innerHTML = '<p>Loading boxscore...</p>'; boxEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
     try {
-      const b = await callApi('/boxscore/' + gameId);
+      const [b, sumRes] = await Promise.all([callApi('/boxscore/' + gameId), fetch(summaryUrl(gameId), { cache: 'no-store' }).catch(() => null)]);
+      let maps = { byId: {}, byName: {} };
+      if (sumRes && sumRes.ok) { try { maps = extractTurnovers(await sumRes.json()); } catch (_) {} }
       await ensureRecords([b.away?.tri, b.home?.tri]);
-      const table = t => `<h3>${logoImg(t.tri)}${norm(t.tri)} ${recBadge(t.tri)} (${t.score})</h3><table><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>FG</th><th>3P</th></tr>${t.players.map(p => `<tr><td><button class="player-link" data-player="${esc(p.name)}" data-team="${norm(t.tri)}">${esc(p.name)}</button></td><td>${p.min}</td><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fg}</td><td>${p.tp}</td></tr>`).join('')}</table>`;
+      const table = t => `<h3>${logoImg(t.tri)}${norm(t.tri)} ${recBadge(t.tri)} (${t.score})</h3><table><tr><th>Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>TO</th><th>FG</th><th>3P</th></tr>${t.players.map(p => `<tr><td><button class="player-link" data-player="${esc(p.name)}" data-team="${norm(t.tri)}">${esc(p.name)}</button></td><td>${p.min}</td><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${playerTo(p, maps)}</td><td>${p.fg}</td><td>${p.tp}</td></tr>`).join('')}</table>`;
       boxEl.innerHTML = table(b.away) + table(b.home) + ((isFinal && b.summary) ? `<div class="recap"><b>Game Summary:</b><p>${b.summary}</p></div>` : '');
       boxEl.querySelectorAll('.player-link').forEach(btn => { btn.onclick = () => openPlayerByName(btn.dataset.player, btn.dataset.team); });
     } catch (err) { boxEl.innerHTML = `<p>${err.message || 'Boxscore not available for this game yet.'}</p>`; }
@@ -310,12 +321,7 @@ async function start() {
     for (const g of games) { setRecord(g.away?.tri, g.away?.record); setRecord(g.home?.tri, g.home?.record); }
     await ensureRecords(games.flatMap(g => [g.away?.tri, g.home?.tri]));
     $('statusText').textContent = games.length ? `${data.date} - All Games` : 'No games today.';
-    renderGameCards($('gamesGrid'), games, (id, st) => {
-      openGameId = id;
-      openGameState = st;
-      showLastPlayForLiveGame(id, st === 2);
-      showBoxscoreInto($('boxscoreDiv'), id, st === 3);
-    }, 'No games today.');
+    renderGameCards($('gamesGrid'), games, (id, st) => { openGameId = id; openGameState = st; showLastPlayForLiveGame(id, st === 2); showBoxscoreInto($('boxscoreDiv'), id, st === 3); }, 'No games today.');
   }
 
   function renderTeamButtons() {

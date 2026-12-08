@@ -18,6 +18,10 @@
     input[type="text"] { background: #0a0a0c; color: #fff; border: 1px solid #444; padding: 11px 15px; font-size: 17px; width: 340px; max-width: 100%; }
     main { max-width: 1520px; width: 95%; margin: 24px auto; }
     .box { background: #141418; border: 1px solid #2b2b33; padding: 20px; margin-bottom: 18px; }
+    .last-play-box { border-left: 4px solid #ff5a1f; background: #171519; }
+    .last-play-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; font-size: 16px; color: #ff8c5a; font-weight: bold; }
+    .last-play-text { margin: 0; font-size: 18px; color: #f8fafc; line-height: 1.45; }
+    .last-play-clock { font-size: 14px; color: #b5bcc6; font-weight: normal; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(315px, 1fr)); gap: 18px; }
     #favResults { grid-template-columns: repeat(4, minmax(310px, 1fr)); gap: 18px; }
     @media (max-width: 1280px) { #favResults { grid-template-columns: repeat(2, minmax(290px, 1fr)); } }
@@ -68,6 +72,7 @@
   <div id="liveSection">
     <p id="statusText">Loading games...</p>
     <div id="gamesGrid" class="grid"></div>
+    <div id="lastPlayDiv" class="box last-play-box" hidden></div>
     <div id="boxscoreDiv" class="box" hidden></div>
   </div>
   <div id="favSection" hidden>
@@ -156,7 +161,7 @@ async function start() {
   const storageKey = 'favs:' + tok.email;
   let favs = JSON.parse(localStorage.getItem(storageKey) || '[]');
   let openGameId = null, openGameState = null, activeSearchTeam = null, activePlayerId = null, rosterCache = null;
-  const recordCache = {};
+  const recordCache = {}, livePlayCache = {};
 
   async function callApi(path) {
     const r = await fetch(cfg.apiUrl + path, { headers: { Authorization: 'Bearer ' + tok.id } });
@@ -209,6 +214,52 @@ async function start() {
 
   const recBadge = code => recordCache[norm(code)] ? `<span class="rec-tag">(${esc(recordCache[norm(code)])})</span>` : "";
 
+  function findLatestPlayFromSummary(summaryData) {
+    const plays = summaryData?.plays;
+    if (Array.isArray(plays) && plays.length) {
+      const last = plays[plays.length - 1];
+      const text = last?.text || last?.shortText || last?.description || "";
+      const clock = [last?.period?.displayValue ? `Q${last.period.number || last.period.displayValue}` : "", last?.clock?.displayValue || ""].filter(Boolean).join(" • ");
+      if (text) return { text, clock };
+    }
+    const situation = summaryData?.header?.competitions?.[0]?.situation?.lastPlay;
+    if (situation?.text) {
+      const clock = [situation?.period?.number ? `Q${situation.period.number}` : "", situation?.clock?.displayValue || ""].filter(Boolean).join(" • ");
+      return { text: situation.text, clock };
+    }
+    return null;
+  }
+
+  async function showLastPlayForLiveGame(gameId, isLive) {
+    const box = $('lastPlayDiv');
+    if (!isLive) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+
+    box.hidden = false;
+    const cached = livePlayCache[gameId];
+    box.innerHTML = `<div class="last-play-title"><span>LAST PLAY</span><span class="last-play-clock">${esc(cached?.clock || 'Updating...')}</span></div><p class="last-play-text">${esc(cached?.text || 'Loading latest play...')}</p>`;
+
+    try {
+      const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${encodeURIComponent(gameId)}`);
+      if (!res.ok) throw new Error('Summary fetch failed');
+      const data = await res.json();
+      const latest = findLatestPlayFromSummary(data);
+      if (latest) {
+        livePlayCache[gameId] = latest;
+        box.innerHTML = `<div class="last-play-title"><span>LAST PLAY</span><span class="last-play-clock">${esc(latest.clock || 'Live')}</span></div><p class="last-play-text">${esc(latest.text)}</p>`;
+      } else if (!cached) {
+        box.innerHTML = `<div class="last-play-title"><span>LAST PLAY</span></div><p class="last-play-text">No play-by-play update available yet.</p>`;
+      }
+    } catch (_) {
+      if (!cached) {
+        box.innerHTML = `<div class="last-play-title"><span>LAST PLAY</span></div><p class="last-play-text">Could not load the latest play right now.</p>`;
+      }
+    }
+  }
+
   function updateFavLabel() {
     localStorage.setItem(storageKey, JSON.stringify(favs));
     $('favTab').textContent = `Favourite Teams (${favs.length})`;
@@ -259,7 +310,12 @@ async function start() {
     for (const g of games) { setRecord(g.away?.tri, g.away?.record); setRecord(g.home?.tri, g.home?.record); }
     await ensureRecords(games.flatMap(g => [g.away?.tri, g.home?.tri]));
     $('statusText').textContent = games.length ? `${data.date} - All Games` : 'No games today.';
-    renderGameCards($('gamesGrid'), games, (id, st) => { openGameId = id; openGameState = st; showBoxscoreInto($('boxscoreDiv'), id, st === 3); }, 'No games today.');
+    renderGameCards($('gamesGrid'), games, (id, st) => {
+      openGameId = id;
+      openGameState = st;
+      showLastPlayForLiveGame(id, st === 2);
+      showBoxscoreInto($('boxscoreDiv'), id, st === 3);
+    }, 'No games today.');
   }
 
   function renderTeamButtons() {
@@ -353,6 +409,7 @@ async function start() {
       if (openGameId && !$('liveSection').hidden) {
         const card = $('gamesGrid').querySelector(`.card[data-id="${openGameId}"]`);
         if (card) openGameState = Number(card.dataset.state);
+        showLastPlayForLiveGame(openGameId, openGameState === 2);
         showBoxscoreInto($('boxscoreDiv'), openGameId, openGameState === 3);
       }
     } catch (_) {}

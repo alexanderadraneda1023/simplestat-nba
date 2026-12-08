@@ -377,17 +377,17 @@ async function start() {
     $('playerStatsDiv').hidden = false; $('playerStatsDiv').innerHTML = `<p>Loading season game log for ${esc(player.name)}...</p>`;
     $('playerStatus').textContent = `Showing ${player.name} (${player.team}) - All Games This Season`;
     try {
-      const data = await (await fetch(`https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/${player.id}/gamelog`)).json();
-      const labels = data.labels || [], eventsMap = data.events || {}, rows = [], val = (s, k) => { const i = labels.indexOf(k); return (i >= 0 && s[i] !== undefined) ? s[i] : '-'; };
+      const data = await (await fetch(`https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/${player.id}/gamelog?_=${Date.now()}`, { cache: 'no-store' })).json();
+      const labels = (data.labels || []).map(l => String(l || '').toUpperCase()), eventsMap = data.events || {}, rows = [], val = (s, ...ks) => { for (const k of ks) { const i = labels.indexOf(k); if (i >= 0 && s[i] !== undefined) return s[i]; } return '-'; };
       for (const st of (data.seasonTypes || [])) for (const cat of (st.categories || [])) for (const ev of (cat.events || [])) {
         const meta = eventsMap[ev.eventId] || {}, s = ev.stats || [], oppTri = norm(meta.opponent?.abbreviation || ''), resTxt = meta.gameResult || '';
         const dStr = meta.gameDate ? new Date(meta.gameDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-        rows.push({ ts: meta.gameDate ? new Date(meta.gameDate).getTime() : 0, html: `<tr><td>${dStr}</td><td>${meta.atVs || ''} ${logoImg(oppTri)}${oppTri}</td><td><b class="${resTxt.startsWith('W') ? 'win' : (resTxt.startsWith('L') ? 'loss' : '')}">${esc(resTxt)}</b> ${esc(meta.score || '')}</td><td>${val(s,'MIN')}</td><td><b>${val(s,'PTS')}</b></td><td>${val(s,'REB')}</td><td>${val(s,'AST')}</td><td>${val(s,'FG')}</td><td>${val(s,'3PT')}</td><td>${val(s,'STL')}</td><td>${val(s,'BLK')}</td></tr>` });
+        rows.push({ ts: meta.gameDate ? new Date(meta.gameDate).getTime() : 0, html: `<tr><td>${dStr}</td><td>${meta.atVs || ''} ${logoImg(oppTri)}${oppTri}</td><td><b class="${resTxt.startsWith('W') ? 'win' : (resTxt.startsWith('L') ? 'loss' : '')}">${esc(resTxt)}</b> ${esc(meta.score || '')}</td><td>${val(s,'MIN')}</td><td><b>${val(s,'PTS')}</b></td><td>${val(s,'REB')}</td><td>${val(s,'AST')}</td><td>${val(s,'TO','TOV')}</td><td>${val(s,'FG')}</td><td>${val(s,'3PT')}</td><td>${val(s,'STL')}</td><td>${val(s,'BLK')}</td></tr>` });
       }
       rows.sort((a, b) => b.ts - a.ts);
       const photo = player.img ? `<img class="headshot" src="${player.img}" onerror="this.style.display='none'">` : '';
       $('playerStatsDiv').innerHTML = `<div class="player-header">${photo}<div><h3 class="player-title">${logoImg(player.team)}${esc(player.name)}</h3><div class="player-meta">${getTeam(player.team)[1]}${player.pos ? ' • ' + player.pos : ''} • ${rows.length} Games Played</div></div></div>` +
-        (rows.length ? `<table><tr><th>Date</th><th>Opponent</th><th>Result</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>FG</th><th>3P</th><th>STL</th><th>BLK</th></tr>${rows.map(r => r.html).join('')}</table>` : '<p>No regular-season games logged yet for this player.</p>');
+        (rows.length ? `<table><tr><th>Date</th><th>Opponent</th><th>Result</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>TO</th><th>FG</th><th>3P</th><th>STL</th><th>BLK</th></tr>${rows.map(r => r.html).join('')}</table>` : '<p>No regular-season games logged yet for this player.</p>');
     } catch (_) { $('playerStatsDiv').innerHTML = `<p>Could not load game log for ${esc(player.name)} right now.</p>`; }
   }
 
